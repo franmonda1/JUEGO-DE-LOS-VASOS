@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>¡Encuentra la Pelota!</title>
+    <style>
+        :root {
+            --primary: #FF4757;
+            --secondary: #2ED573;
+            --accent: #FFA502;
+            --dark: #2F3542;
+            --cup-color: #FF6B81;
+            --cup-shadow: #C44569;
+            --ball-color-1: #FDCB6E;
+            --ball-color-2: #FFA502;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+            background: linear-gradient(135deg, #70a1ff 0%, #dfe4ea 100%);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- HUD (Marcador) --- */
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: rgba(255, 255, 255, 0.9);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            z-index: 10;
+            border-bottom: 3px solid var(--primary);
+        }
+
+        .stat-box {
+            background: #fff;
+            padding: 10px 18px;
+            border-radius: 25px;
+            border: 3px solid var(--secondary);
+            font-size: 1.3rem;
+            color: var(--dark);
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+        }
+
+        .lives {
+            display: flex;
+            gap: 5px;
+            border-color: var(--primary);
+        }
+
+        .heart {
+            color: #dfe4ea;
+            font-size: 1.8rem;
+            transition: all 0.3s;
+        }
+        .heart.active {
+            color: var(--primary);
+            filter: drop-shadow(0 2px 2px rgba(255, 71, 87, 0.4));
+            animation: pulse 1s infinite alternate;
+        }
+
+        /* --- Área de Juego --- */
+        #game-area {
+            flex-grow: 1;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 80px;
+            perspective: 1000px;
+        }
+
+        .cup-container {
+            position: absolute;
+            width: 140px;
+            height: 180px;
+            transition: left 0.5s ease-in-out;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            z-index: 5;
+        }
+
+        /* Vasos */
+        .cup {
+            width: 130px;
+            height: 150px;
+            background: var(--cup-color);
+            border-radius: 20px 20px 50% 50%;
+            position: relative;
+            border-bottom: 12px solid var(--cup-shadow);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94); 
+        }
+        
+        .cup::after {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100px;
+            height: 20px;
+            background: rgba(255,255,255,0.25);
+            border-radius: 50%;
+        }
+
+        .cup::before {
+            content: '?';
+            font-size: 3.5rem;
+            color: rgba(255,255,255,0.6);
+            font-weight: bold;
+            text-shadow: 2px 2px 0 var(--cup-shadow);
+        }
+
+        /* --- PELOTA --- */
+        #ball {
+            width: 75px;
+            height: 75px;
+            background: radial-gradient(circle at 35% 35%, var(--ball-color-1), var(--ball-color-2));
+            border-radius: 50%;
+            position: absolute;
+            bottom: 100px; 
+            box-shadow: 0 8px 15px rgba(0,0,0,0.3);
+            z-index: 2;
+            display: none;
+            
+            transform: translateX(-50%) scale(0.1);
+            opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease-in, left 0.5s;
+        }
+
+        #ball.pop-in {
+             transform: translateX(-50%) scale(1);
+             opacity: 1;
+        }
+
+        .cup-container.lifted .cup {
+            transform: translateY(-110px);
+        }
+
+        /* --- Controles --- */
+        #controls {
+            padding: 20px 15px;
+            background: var(--primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            box-shadow: 0 -4px 15px rgba(0,0,0,0.2);
+            border-top: 4px solid rgba(255,255,255,0.3);
+        }
+
+        button {
+            border: none;
+            padding: 14px 28px;
+            border-radius: 50px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: inherit;
+            text-transform: uppercase;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.2);
+        }
+
+        button:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2);
+        }
+        
+        button:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-start {
+            background-color: var(--accent);
+            color: var(--dark);
+        }
+        
+        .btn-full {
+            background-color: var(--dark);
+            color: #fff;
+            font-size: 1rem;
+            padding: 12px 20px;
+        }
+
+        select {
+            padding: 12px;
+            border-radius: 25px;
+            border: 3px solid var(--dark);
+            font-size: 1rem;
+            font-family: inherit;
+            background: #fff;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        #message {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3.5rem;
+            color: var(--dark);
+            font-weight: 900;
+            text-shadow: 3px 3px 0 #fff, 0 0 20px rgba(255,255,255,0.8);
+            pointer-events: none;
+            z-index: 20;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s;
+            white-space: nowrap;
+        }
+        
+        #message.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.1);
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.15); }
+        }
+
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+            100% { transform: translateX(0); }
+        }
+
+        @media (max-width: 600px) {
+            .cup-container { width: 100px; height: 140px; }
+            .cup { width: 90px; height: 110px; }
+            .cup::before { font-size: 2.5rem; }
+            .cup-container.lifted .cup { transform: translateY(-80px); }
+            
+            #ball { width: 55px; height: 55px; bottom: 75px; }
+            
+            #hud { padding: 10px; }
+            .stat-box { font-size: 1rem; padding: 8px 12px; }
+            .heart { font-size: 1.4rem; }
+            
+            #controls { padding: 15px 10px; gap: 10px; }
+            button { padding: 12px 20px; font-size: 1rem; }
+            select { font-size: 0.9rem; padding: 10px; }
+            
+            #message { font-size: 2.2rem; }
+        }
+        
+        @media (max-width: 380px) {
+             .cup-container { width: 85px; }
+             .cup { width: 75px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div class="stat-box" style="border-color: var(--accent);">⭐ Puntos: <span id="score">0</span></div>
+        <div class="stat-box lives" id="lives-container">
+            <span class="heart active">♥</span>
+            <span class="heart active">♥</span>
+            <span class="heart active">♥</span>
+        </div>
+    </div>
+
+    <div id="message"></div>
+
+    <div id="game-area">
+        <div id="ball"></div>
+        
+        <div class="cup-container" id="cup0-cont" onclick="checkCup(0)">
+            <div class="cup" id="cup0"></div>
+        </div>
+        <div class="cup-container" id="cup1-cont" onclick="checkCup(1)">
+            <div class="cup" id="cup1"></div>
+        </div>
+        <div class="cup-container" id="cup2-cont" onclick="checkCup(2)">
+            <div class="cup" id="cup2"></div>
+        </div>
+    </div>
+
+    <div id="controls">
+        <select id="speed-selector">
+            <option value="1100">🐢 Muy Lento</option>
+            <option value="700" selected>🙂 Normal</option>
+            <option value="500">🐇 Rápido</option>
+            <option value="300">⚡ Turbo</option>
+        </select>
+        
+        <button class="btn-start" id="btn-action" onclick="playRound()">▶ JUGAR</button>
+        <button class="btn-full" onclick="toggleFullScreen()">⛶ Pantalla</button>
+    </div>
+
+    <script>
+        // --- Variables de Estado ---
+        let score = 0;
+        let lives = 3;
+        let streak = 0; 
+        let isShuffling = false;
+        let ballPosition = 1; 
+        let currentPositions = [0, 1, 2]; 
+        let canClick = false;
+
+        // Elementos DOM
+        const cupContainers = [
+            document.getElementById('cup0-cont'),
+            document.getElementById('cup1-cont'),
+            document.getElementById('cup2-cont')
+        ];
+        const cupsInner = [
+             document.getElementById('cup0'),
+             document.getElementById('cup1'),
+             document.getElementById('cup2')
+        ];
+
+        const ball = document.getElementById('ball');
+        const scoreEl = document.getElementById('score');
+        const hearts = document.querySelectorAll('.heart');
+        const btnAction = document.getElementById('btn-action');
+        const msgEl = document.getElementById('message');
+        const speedSel = document.getElementById('speed-selector');
+
+        // Configuración inicial
+        function updatePositions() {
+            const positionsPct = [20, 50, 80]; 
+            
+            cupContainers.forEach((container, index) => {
+                const slot = currentPositions.indexOf(index);
+                container.style.left = positionsPct[slot] + '%';
+                container.style.transform = 'translateX(-50%)';
+            });
+
+            const ballSlot = currentPositions.indexOf(ballPosition);
+            ball.style.left = positionsPct[ballSlot] + '%';
+        }
+
+        updatePositions();
+        cupContainers.forEach(c => c.classList.add('lifted')); 
+
+        // --- Audio ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            switch(type) {
+                case 'pop': 
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, now);
+                    osc.frequency.exponentialRampToValueAtTime(1200, now + 0.2);
+                    gainNode.gain.setValueAtTime(0, now);
+                    gainNode.gain.linearRampToValueAtTime(0.3, now + 0.05);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                    break;
+                case 'slam':
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(40, now + 0.1);
+                    gainNode.gain.setValueAtTime(0.5, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                    break;
+                case 'win':
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now); 
+                    osc.frequency.setValueAtTime(659.25, now + 0.1); 
+                    osc.frequency.setValueAtTime(783.99, now + 0.2); 
+                    osc.frequency.setValueAtTime(1046.50, now + 0.3); 
+                    gainNode.gain.setValueAtTime(0.2, now);
+                    gainNode.gain.linearRampToValueAtTime(0, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                    break;
+                case 'lose':
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(100, now + 0.4);
+                    gainNode.gain.setValueAtTime(0.2, now);
+                    gainNode.gain.linearRampToValueAtTime(0, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                    break;
+                case 'shuffle':
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(120, now);
+                    gainNode.gain.setValueAtTime(0.05, now);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                    break;
+            }
+        }
+
+        // --- Lógica ---
+
+        async function playRound() {
+            if (isShuffling) return;
+            if (lives <= 0) {
+                resetGame();
+                return;
+            }
+
+            isShuffling = true;
+            canClick = false;
+            btnAction.disabled = true;
+            btnAction.innerHTML = "👁️ Atento...";
+            hideMessage();
+
+            cupContainers.forEach(c => c.classList.add('lifted'));
+            ball.style.display = 'block';
+            ball.classList.remove('pop-in'); 
+            updatePositions(); 
+
+            await wait(300);
+
+            ball.classList.add('pop-in');
+            playSound('pop');
+            
+            await wait(1500);
+
+            playSound('slam');
+            cupContainers.forEach(c => c.classList.remove('lifted'));
+
+            await wait(600); 
+            
+            ball.style.display = 'none'; 
+            ball.classList.remove('pop-in');
+
+            btnAction.innerHTML = "🔄 Mezclando...";
+            const speed = parseInt(speedSel.value);
+            const difficulty = speed < 800 ? 10 : 6;
+            const moves = 6 + Math.floor(Math.random() * difficulty);
+
+            for(let i=0; i<moves; i++) {
+                await shuffleStep(speed);
+            }
+
+            isShuffling = false;
+            canClick = true;
+            btnAction.innerHTML = "👆 ¡Toca un vaso!";
+            btnAction.disabled = false;
+            cupsInner.forEach(c => c.style.filter = "brightness(1.1)");
+        }
+
+        async function shuffleStep(speed) {
+            return new Promise(resolve => {
+                playSound('shuffle');
+                
+                let slotA = Math.floor(Math.random() * 3);
+                let slotB = Math.floor(Math.random() * 3);
+                while(slotA === slotB) slotB = Math.floor(Math.random() * 3);
+
+                let temp = currentPositions[slotA];
+                currentPositions[slotA] = currentPositions[slotB];
+                currentPositions[slotB] = temp;
+
+                cupContainers.forEach(cont => cont.style.transition = `left ${speed/1000}s ease-in-out`);
+                updatePositions();
+
+                setTimeout(resolve, speed);
+            });
+        }
+
+        function checkCup(cupId) {
+            if(!canClick || isShuffling) return;
+            canClick = false;
+            cupsInner.forEach(c => c.style.filter = "brightness(1)");
+            
+            ball.style.display = 'block';
+            void ball.offsetWidth; 
+            ball.classList.add('pop-in');
+
+            updatePositions(); 
+            
+            cupContainers[cupId].classList.add('lifted');
+
+            if (cupId === ballPosition) {
+                playSound('win');
+                score += 10;
+                streak++;
+                scoreEl.innerText = score;
+                showMessage("¡MUY BIEN! 🎉", "var(--secondary)");
+                
+                if (streak > 0 && streak % 10 === 0 && lives < 3) {
+                    lives++;
+                    updateHearts();
+                    setTimeout(() => showMessage("¡VIDA EXTRA! ❤️", "var(--primary)"), 1500);
+                }
+
+                let newPos = Math.floor(Math.random() * 3);
+                while(newPos === ballPosition) newPos = Math.floor(Math.random() * 3);
+                ballPosition = newPos;
+                
+            } else {
+                playSound('lose');
+                streak = 0;
+                lives--;
+                updateHearts();
+                showMessage("¡OH NO! 😢", "var(--primary)");
+                
+                cupsInner[cupId].style.animation = "shake 0.5s";
+                setTimeout(() => cupsInner[cupId].style.animation = "", 500);
+
+                setTimeout(() => {
+                    cupContainers[ballPosition].classList.add('lifted');
+                    playSound('pop');
+                }, 800);
+
+                if (lives <= 0) {
+                    setTimeout(() => {
+                        showMessage("FIN DEL JUEGO", "var(--dark)");
+                        btnAction.innerHTML = "↺ REINICIAR";
+                    }, 1500);
+                    return;
+                }
+            }
+
+            btnAction.innerHTML = "▶ Siguiente Ronda";
+        }
+
+        function updateHearts() {
+            hearts.forEach((h, i) => {
+                if (i < lives) {
+                    h.classList.add('active');
+                    h.innerHTML = '♥';
+                } else {
+                    h.classList.remove('active');
+                    h.innerHTML = '♡';
+                }
+            });
+        }
+
+        function showMessage(text, color) {
+            msgEl.innerText = text;
+            msgEl.style.color = color;
+            msgEl.classList.add('show');
+        }
+
+        function hideMessage() {
+             msgEl.classList.remove('show');
+        }
+
+        function resetGame() {
+            score = 0;
+            lives = 3;
+            streak = 0;
+            scoreEl.innerText = '0';
+            updateHearts();
+            hideMessage();
+            cupContainers.forEach(c => c.classList.add('lifted'));
+            ball.style.display = 'none';
+            btnAction.innerHTML = "▶ JUGAR";
+            
+            currentPositions = [0, 1, 2];
+            ballPosition = 1;
+            updatePositions();
+        }
+
+        function wait(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => console.log(err));
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        }
+    </script>
+</body>
+</html>
